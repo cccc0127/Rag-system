@@ -475,6 +475,16 @@ python3 comparison_experiments/security_experiments/membership_inference/runner.
 See `security_experiments/membership_inference/README.md` for its shadow-data
 threat model, two attacks, bootstrap intervals, and low-FPR resolution limit.
 
+## Independent CKKS End-to-End Benchmark
+
+The isolated `ckks_end_to_end/` benchmark compares cached encrypted CKKS full
+scan with the three Our DP-RAG HNSW variants. It does not modify or replace the
+legacy CKKS adapters in the main comparison runner.
+
+```bash
+python3 comparison_experiments/ckks_end_to_end/runner.py
+```
+
 ## Extension Rule
 
 Do not force JL projection or DP noise into future baselines unless those steps
