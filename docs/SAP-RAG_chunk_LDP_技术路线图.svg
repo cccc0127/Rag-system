@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#17243a" flood-opacity="0.12"/>
+    </filter>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#52647a"/>
+    </marker>
+    <style>
+      .cn { font-family: "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
+      .math { font-family: "Noto Sans CJK SC", "DejaVu Sans", sans-serif; }
+      .title { font-size: 42px; font-weight: 700; fill: #17243a; }
+      .subtitle { font-size: 20px; fill: #64748b; }
+      .section { font-size: 22px; font-weight: 700; fill: #167c80; }
+      .head { font-size: 24px; font-weight: 700; fill: #17243a; }
+      .body { font-size: 18px; fill: #334155; }
+      .small { font-size: 16px; fill: #64748b; }
+      .formula { font-size: 22px; font-weight: 600; fill: #17243a; }
+      .white { fill: #ffffff; }
+      .warn { fill: #b94f43; }
+    </style>
+  </defs>
+
+  <rect width="1920" height="1080" fill="#f6f8fb"/>
+  <rect x="0" y="0" width="1920" height="14" fill="#167c80"/>
+
+  <text x="78" y="74" class="cn title">SAP-RAG：No-JL 块级 LDP 技术路线与安全证明边界</text>
+  <text x="80" y="112" class="cn subtitle">目标：在可信数据端随机化每个文本块嵌入，仅向不可信检索服务发布受保护向量索引</text>
+  <rect x="80" y="140" width="1760" height="2" fill="#d5dce6"/>
+
+  <rect x="80" y="165" width="225" height="40" rx="7" fill="#167c80"/>
+  <text x="192" y="192" text-anchor="middle" class="cn section white">一、数据与策略输入</text>
+
+  <!-- Main pipeline cards -->
+  <g filter="url(#shadow)">
+    <rect x="80" y="230" width="260" height="190" rx="14" fill="#eaf0f8" stroke="#3769a5" stroke-width="2"/>
+    <rect x="385" y="230" width="285" height="190" rx="14" fill="#e5f3f2" stroke="#167c80" stroke-width="2"/>
+    <rect x="715" y="230" width="290" height="190" rx="14" fill="#e5f3f2" stroke="#167c80" stroke-width="2"/>
+    <rect x="1050" y="230" width="355" height="190" rx="14" fill="#fff3d6" stroke="#b67a16" stroke-width="2"/>
+    <rect x="1450" y="230" width="390" height="190" rx="14" fill="#f9eae6" stroke="#c95f4b" stroke-width="2"/>
+  </g>
+
+  <circle cx="112" cy="262" r="20" fill="#3769a5"/><text x="112" y="269" text-anchor="middle" class="cn body white">1</text>
+  <text x="210" y="275" text-anchor="middle" class="cn head">文档语义分块</text>
+  <text x="210" y="320" text-anchor="middle" class="math formula">C(D) = {c_1,...,c_m}</text>
+  <text x="210" y="360" text-anchor="middle" class="cn body">索引基本单位：chunk</text>
+  <text x="210" y="393" text-anchor="middle" class="cn small">固定槽位替换便于定义邻接</text>
+
+  <circle cx="417" cy="262" r="20" fill="#167c80"/><text x="417" y="269" text-anchor="middle" class="cn body white">2</text>
+  <text x="528" y="275" text-anchor="middle" class="cn head">隐私风险评估</text>
+  <text x="528" y="317" text-anchor="middle" class="math formula">r_i in [0.1, 10]</text>
+  <text x="528" y="355" text-anchor="middle" class="math formula">s_i = (clip(r_i)-0.1)/9.9</text>
+  <text x="528" y="392" text-anchor="middle" class="cn small">评分表示风险，不直接等于 DP 敏感度</text>
+
+  <circle cx="747" cy="262" r="20" fill="#167c80"/><text x="747" y="269" text-anchor="middle" class="cn body white">3</text>
+  <text x="860" y="275" text-anchor="middle" class="cn head">公开策略分级</text>
+  <text x="860" y="318" text-anchor="middle" class="math formula">c_i in X_k</text>
+  <text x="860" y="356" text-anchor="middle" class="math formula">(epsilon_k, delta_k) 预先声明</text>
+  <text x="860" y="392" text-anchor="middle" class="cn small">同一等级内使用固定参数</text>
+
+  <circle cx="1082" cy="262" r="20" fill="#b67a16"/><text x="1082" y="269" text-anchor="middle" class="cn body white">4</text>
+  <text x="1228" y="275" text-anchor="middle" class="cn head">嵌入与 L2 裁剪</text>
+  <text x="1228" y="315" text-anchor="middle" class="math formula">v_i = E(c_i) in R^1024</text>
+  <text x="1228" y="353" text-anchor="middle" class="math formula">v_bar_i = v_i / max(1, ||v_i||_2/C)</text>
+  <text x="1228" y="391" text-anchor="middle" class="math formula">C = 1，||v_bar_i||_2 &lt;= 1</text>
+
+  <circle cx="1482" cy="262" r="20" fill="#c95f4b"/><text x="1482" y="269" text-anchor="middle" class="cn body white">5</text>
+  <text x="1645" y="275" text-anchor="middle" class="cn head">块级替换邻接与敏感度</text>
+  <text x="1645" y="316" text-anchor="middle" class="math formula">c ~ c′：同等级内任意块替换</text>
+  <text x="1645" y="355" text-anchor="middle" class="math formula">Delta_2 = sup ||v_bar(c)-v_bar(c')||_2</text>
+  <text x="1645" y="393" text-anchor="middle" class="math formula">Delta_2 &lt;= 2C = 2</text>
+
+  <!-- arrows top -->
+  <line x1="342" y1="325" x2="377" y2="325" stroke="#52647a" stroke-width="4" marker-end="url(#arrow)"/>
+  <line x1="672" y1="325" x2="707" y2="325" stroke="#52647a" stroke-width="4" marker-end="url(#arrow)"/>
+  <line x1="1007" y1="325" x2="1042" y2="325" stroke="#52647a" stroke-width="4" marker-end="url(#arrow)"/>
+  <line x1="1407" y1="325" x2="1442" y2="325" stroke="#52647a" stroke-width="4" marker-end="url(#arrow)"/>
+
+  <rect x="80" y="465" width="300" height="40" rx="7" fill="#3769a5"/>
+  <text x="230" y="492" text-anchor="middle" class="cn section white">二、解析高斯机制与索引发布</text>
+
+  <g filter="url(#shadow)">
+    <rect x="80" y="530" width="480" height="210" rx="14" fill="#ffffff" stroke="#3769a5" stroke-width="2"/>
+    <rect x="605" y="530" width="420" height="210" rx="14" fill="#ffffff" stroke="#167c80" stroke-width="2"/>
+    <rect x="1070" y="530" width="350" height="210" rx="14" fill="#ffffff" stroke="#b67a16" stroke-width="2"/>
+    <rect x="1465" y="530" width="375" height="210" rx="14" fill="#ffffff" stroke="#c95f4b" stroke-width="2"/>
+  </g>
+
+  <text x="320" y="574" text-anchor="middle" class="cn head">6　解析高斯校准</text>
+  <text x="320" y="620" text-anchor="middle" class="math formula">g(u;epsilon_k) = Phi(1/(2u)-epsilon_k*u)</text>
+  <text x="320" y="655" text-anchor="middle" class="math formula">- exp(epsilon_k) Phi(-1/(2u)-epsilon_k*u) &lt;= delta_k</text>
+  <text x="320" y="704" text-anchor="middle" class="math formula">sigma_k = Delta_2 * u(epsilon_k,delta_k)</text>
+
+  <text x="815" y="574" text-anchor="middle" class="cn head">7　每维独立高斯扰动</text>
+  <text x="815" y="620" text-anchor="middle" class="math formula">Z_i ~ N(0, sigma_k^2 I_1024)</text>
+  <text x="815" y="662" text-anchor="middle" class="math formula">v_tilde_i = v_bar_i + Z_i</text>
+  <text x="815" y="704" text-anchor="middle" class="cn small">sigma_k 是每个维度实际采样的标准差</text>
+
+  <text x="1245" y="574" text-anchor="middle" class="cn head">8　归一化与索引</text>
+  <text x="1245" y="620" text-anchor="middle" class="math formula">v_hat_i = v_tilde_i / ||v_tilde_i||_2</text>
+  <text x="1245" y="662" text-anchor="middle" class="cn body">FAISS / HNSW</text>
+  <text x="1245" y="704" text-anchor="middle" class="cn small">仅访问受保护向量：DP 后处理</text>
+
+  <text x="1652" y="574" text-anchor="middle" class="cn head">9　Top-K 检索</text>
+  <text x="1652" y="620" text-anchor="middle" class="math formula">q_hat = E(q)/||E(q)||_2</text>
+  <text x="1652" y="662" text-anchor="middle" class="math formula">TopK = arg max_i q_hat^T v_hat_i</text>
+  <text x="1652" y="704" text-anchor="middle" class="cn small">索引保证不自动覆盖原始 chunk 和答案</text>
+
+  <line x1="562" y1="635" x2="597" y2="635" stroke="#52647a" stroke-width="4" marker-end="url(#arrow)"/>
+  <line x1="1027" y1="635" x2="1062" y2="635" stroke="#52647a" stroke-width="4" marker-end="url(#arrow)"/>
+  <line x1="1422" y1="635" x2="1457" y2="635" stroke="#52647a" stroke-width="4" marker-end="url(#arrow)"/>
+
+  <!-- Guarantee -->
+  <rect x="80" y="775" width="1760" height="92" rx="14" fill="#e5f3f2" stroke="#167c80" stroke-width="2"/>
+  <text x="115" y="812" class="cn head" fill="#167c80">形式化结论（候选）</text>
+  <text x="115" y="847" class="math formula">Pr[M_k(c) in S] &lt;= exp(epsilon_k) Pr[M_k(c') in S] + delta_k　　对所有 c ~ c' 且 c,c' in X_k</text>
+  <text x="1710" y="826" text-anchor="middle" class="cn body" fill="#167c80">块级近似 LDP</text>
+
+  <!-- Current gaps -->
+  <rect x="80" y="900" width="1760" height="125" rx="14" fill="#fff7f5" stroke="#c95f4b" stroke-width="2" stroke-dasharray="10 7"/>
+  <text x="112" y="938" class="cn head warn">当前实现与上述证明之间仍需解决的两个断点</text>
+  <text x="112" y="980" class="cn body"><tspan font-weight="700" fill="#b94f43">断点 A：</tspan><tspan> Delta_i = 0.25 + 0.25s_i 是风险映射值，尚未证明为邻接下的敏感度；第一版建议使用 Delta_2 = 2。</tspan></text>
+  <text x="970" y="980" class="cn body"><tspan font-weight="700" fill="#b94f43">断点 B：</tspan><tspan> 当前 sigma_actual = sigma_nom * utility_scale/sqrt(d)，与解析高斯校准不一致；需取消缩放或反算真实 epsilon。</tspan></text>
+
+  <text x="80" y="1055" class="cn small">安全边界：保护发布的 chunk 向量索引；查询隐私、访问模式、原始 chunk 返回和最终 LLM 答案需要额外机制。</text>
+</svg>

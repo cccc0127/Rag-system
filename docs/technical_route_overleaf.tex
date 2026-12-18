@@ -1,0 +1,376 @@
+% Standalone, Overleaf-compilable technical-route draft.
+% For a conference submission, replace the article class below with the target
+% venue template and retain the content between \begin{document} and \end{document}.
+\documentclass[10pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\vect}[1]{\mathbf{#1}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert_2}
+% Keep the file portable to minimal pdfLaTeX installations as well as Overleaf.
+\microtypesetup{expansion=false}
+
+\title{Technical Route of Sensitivity-Aware DP-RAG Retrieval}
+\author{Anonymous Author(s)}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We describe the implemented technical route of a sensitivity-aware retrieval
+pipeline for private retrieval-augmented generation (DP-RAG). The pipeline
+combines content-aware sensitivity scoring, optional Gaussian Johnson--Lindenstrauss
+(JL) projection, per-chunk Gaussian perturbation, vector normalization, and
+hierarchical navigable small-world (HNSW) retrieval. This section is an
+implementation-faithful method description. In particular, the reported
+calibration parameters are distinguished from a formal end-to-end differential
+privacy theorem, which requires a separate privacy audit of the actual noise
+mechanism.
+\end{abstract}
+
+\section{Problem Setting and Overview}
+\label{sec:overview}
+
+Let a knowledge base contain $N$ text chunks,
+\begin{equation}
+\mathcal{D}=\{x_1,x_2,\ldots,x_N\},
+\end{equation}
+and let $q$ denote an incoming user query. The goal is to retrieve a ranked
+list of $K$ chunks that are semantically relevant to $q$, while storing and
+searching over protected document representations rather than raw embedding
+vectors. The implemented document-side pipeline is
+\begin{equation}
+x_i \xrightarrow{E} \vect{e}_i
+\xrightarrow{T} \vect{r}_i
+\xrightarrow{\mathcal{M}} \vect{z}_i,
+\label{eq:overview-document}
+\end{equation}
+where $E$ is a text embedding model, $T$ is either identity-normalization or
+JL projection, and $\mathcal{M}$ is the protection mechanism. For queries,
+the implemented route is
+\begin{equation}
+q \xrightarrow{E} \vect{e}_q
+\xrightarrow{T} \vect{r}_q
+\xrightarrow{\ell_2\text{-normalization}} \vect{z}_q.
+\label{eq:overview-query}
+\end{equation}
+Only document vectors receive the current perturbation mechanism. The resulting
+protected document vectors $\{\vect{z}_i\}_{i=1}^N$ are indexed with cosine-space
+HNSW, and the query returns an approximate top-$K$ ranking.
+
+The framework instantiates three primary variants:
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Variant & Representation & Output Dimension \\
+\midrule
+Our DP-RAG-NoJL & normalized original embedding & $d_0$ \\
+Our DP-RAG-JL768 & Gaussian JL projection & $768$ \\
+Our DP-RAG-JL256 & Gaussian JL projection & $256$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+For the current BGE-M3 encoder, the original embedding dimension is typically
+$d_0=1024$.
+
+\section{Document Processing and Content Sensitivity}
+\label{sec:sensitivity}
+
+\subsection{Semantic Chunking}
+Each source document is segmented into semantically coherent chunks using
+paragraph boundaries, sentence boundaries, and soft separators when necessary.
+For a document $D$, this produces
+\begin{equation}
+D \longrightarrow \{x_1,x_2,\ldots,x_m\}.
+\end{equation}
+Each emitted chunk retains its source-document identifier and local chunk
+identifier. This provenance is used for document-disjoint experimental splits.
+
+\subsection{Sensitivity Scoring}
+The sensitivity scorer assigns a continuous content score
+$s_i^{\mathrm{final}}\in[0,1]$ to each chunk. It combines three rule-based
+components: direct identifier matches, privacy-related keyword matches, and
+contextual heuristic matches. Denoting these components by
+$s_i^{\mathrm{regex}}$, $s_i^{\mathrm{keyword}}$, and
+$s_i^{\mathrm{heuristic}}$, respectively, the rule score is
+\begin{equation}
+s_i^{\mathrm{rule}}
+= \clip\left(s_i^{\mathrm{regex}}+s_i^{\mathrm{keyword}}
++s_i^{\mathrm{heuristic}},0,1\right).
+\label{eq:rule-score}
+\end{equation}
+The rule layer recognizes, for example, email addresses, phone numbers,
+identity-like numbers, banking patterns, financial values, and personal or
+corporate confidentiality indicators.
+
+When the optional zero-shot semantic classifier is enabled, it produces a
+semantic score
+\begin{equation}
+s_i^{\mathrm{nlp}}
+=\clip\left(
+\max\{p_i^{\mathrm{personal}},p_i^{\mathrm{financial}},p_i^{\mathrm{corporate}}\}
+-p_i^{\mathrm{public}},0,1\right).
+\label{eq:nlp-score}
+\end{equation}
+Except for chunks with very strong direct identifiers, the implementation
+combines both signals as
+\begin{equation}
+s_i^{\mathrm{final}}
+=\clip\left(0.65s_i^{\mathrm{rule}}+0.35s_i^{\mathrm{nlp}},0,1\right).
+\label{eq:final-score}
+\end{equation}
+For offline experiments, the NLP classifier may be disabled; in that case the
+semantic contribution is zero and the score is rule-driven.
+
+The stored raw sensitivity score is a rescaling,
+\begin{equation}
+s_i^{\mathrm{raw}}=0.1+9.9s_i^{\mathrm{final}}\in[0.1,10].
+\label{eq:raw-score}
+\end{equation}
+This quantity encodes application-level content sensitivity. It should not be
+confused with the global sensitivity of a mathematical DP query.
+
+\section{Embedding and Representation Layer}
+\label{sec:representation}
+
+The embedding model maps each chunk and query to vectors in $\R^{d_0}$,
+\begin{equation}
+\vect{e}_i=E(x_i), \qquad \vect{e}_q=E(q).
+\label{eq:embedding}
+\end{equation}
+
+\subsection{NoJL Representation}
+For Our DP-RAG-NoJL, the representation is row-wise $\ell_2$ normalization:
+\begin{equation}
+\vect{r}_i=\frac{\vect{e}_i}{\norm{\vect{e}_i}},
+\qquad
+\vect{r}_q=\frac{\vect{e}_q}{\norm{\vect{e}_q}}.
+\label{eq:nojl}
+\end{equation}
+This variant retains the full embedding dimension and is the highest-fidelity
+reference among the three internal variants.
+
+\subsection{Gaussian JL Representation}
+For JL variants, a single random matrix is sampled once per run and reused for
+all documents and queries:
+\begin{equation}
+\vect{R}\in\R^{d_0\times k},
+\qquad R_{ab}\sim\mathcal{N}\left(0,\frac{1}{k}\right),
+\label{eq:jl-matrix}
+\end{equation}
+where $k\in\{768,256\}$. The projected, normalized representations are
+\begin{equation}
+\vect{r}_i=
+\frac{(\vect{e}_i/\norm{\vect{e}_i})\vect{R}}
+{\norm{(\vect{e}_i/\norm{\vect{e}_i})\vect{R}}},
+\qquad
+\vect{r}_q=
+\frac{(\vect{e}_q/\norm{\vect{e}_q})\vect{R}}
+{\norm{(\vect{e}_q/\norm{\vect{e}_q})\vect{R}}}.
+\label{eq:jl-transform}
+\end{equation}
+The motivation is to reduce vector storage and ANN cost while approximately
+preserving pairwise geometry. Informally, for a finite vector set, a suitably
+sized random projection approximately preserves squared Euclidean distances:
+\begin{equation}
+(1-\eta)\norm{\vect{a}-\vect{b}}^2
+\leq
+\norm{\vect{R}^{\top}\vect{a}-\vect{R}^{\top}\vect{b}}^2
+\leq
+(1+\eta)\norm{\vect{a}-\vect{b}}^2.
+\label{eq:jl-intuition}
+\end{equation}
+Equation~\eqref{eq:jl-intuition} provides intuition for the projection; the
+implemented retrieval space subsequently normalizes projected vectors and uses
+cosine search.
+
+\section{Sensitivity-Aware Perturbation}
+\label{sec:perturbation}
+
+\subsection{Clipping}
+The representation vector is clipped to radius $C=1$:
+\begin{equation}
+\vect{c}_i=
+\frac{\vect{r}_i}
+{\max\{1,\norm{\vect{r}_i}/C\}}.
+\label{eq:clipping}
+\end{equation}
+Since the current representation layer already normalizes $\vect{r}_i$, this
+operation is normally identity up to numerical precision. It nevertheless
+enforces an explicit norm boundary and makes the protection stage robust to
+future representation changes.
+
+\subsection{Dynamic Calibration Parameters}
+The raw content score is first normalized as
+\begin{equation}
+\bar{s}_i=
+\frac{\clip(s_i^{\mathrm{raw}},0.1,10)-0.1}{9.9}.
+\label{eq:normalized-sensitivity}
+\end{equation}
+The implemented calibrator uses the following sensitivity-aware nominal privacy
+parameter and local perturbation radius:
+\begin{align}
+\epsilon_i^{\mathrm{nom}}
+&=1.25+8.75(1-\bar{s}_i)^{1.5},
+\label{eq:nominal-epsilon}\\
+\Delta_i^{\mathrm{local}}
+&=0.25+0.25\bar{s}_i.
+\label{eq:local-radius}
+\end{align}
+Thus, more sensitive chunks receive a smaller nominal epsilon and a larger
+engineering perturbation radius. Importantly, these equations are the ones
+used by the active Gaussian calibrator. They are distinct from older metadata
+fields emitted by the sensitivity scorer.
+
+\subsection{Analytic Gaussian Calibration}
+For a configured $\delta$, the calibration stage solves for a nominal noise
+multiplier $u_i$ satisfying
+\begin{equation}
+\Phi\left(\frac{1}{2u_i}-\epsilon_i^{\mathrm{nom}}u_i\right)
+-\exp(\epsilon_i^{\mathrm{nom}})
+\Phi\left(-\frac{1}{2u_i}-\epsilon_i^{\mathrm{nom}}u_i\right)
+=\delta,
+\label{eq:analytic-gaussian}
+\end{equation}
+where $\Phi$ is the standard Gaussian CDF. The nominal standard deviation is
+\begin{equation}
+\sigma_i^{\mathrm{nom}}=u_i\Delta_i^{\mathrm{local}}.
+\label{eq:nominal-sigma}
+\end{equation}
+If numerical root finding does not bracket a solution, the implementation falls
+back to the classical conservative multiplier,
+\begin{equation}
+u_i=
+\frac{\sqrt{2\ln(1.25/\delta)}}
+{\epsilon_i^{\mathrm{nom}}}.
+\label{eq:classical-fallback}
+\end{equation}
+
+\subsection{Dimension-Aware Actual Noise}
+Directly applying $\sigma_i^{\mathrm{nom}}$ to every coordinate would make the
+expected noise energy grow with the vector dimension. Therefore, the actual
+per-coordinate standard deviation in the implementation is
+\begin{equation}
+\sigma_{i,\mathrm{actual}}
+=\sigma_i^{\mathrm{nom}}
+\frac{\alpha}{\sqrt{d}},
+\label{eq:actual-sigma}
+\end{equation}
+where $d$ is the representation dimension and $\alpha>0$ is
+\texttt{utility\_scale}. Noise is sampled as
+\begin{equation}
+\vect{n}_i\sim
+\mathcal{N}\left(\vect{0},
+\sigma_{i,\mathrm{actual}}^2\vect{I}_d\right),
+\qquad
+\tilde{\vect{c}}_i=\vect{c}_i+\vect{n}_i.
+\label{eq:noise-sampling}
+\end{equation}
+The scaling gives
+\begin{equation}
+\mathbb{E}[\norm{\vect{n}_i}^2]
+=d\sigma_{i,\mathrm{actual}}^2
+=\left(\alpha\sigma_i^{\mathrm{nom}}\right)^2,
+\label{eq:noise-energy}
+\end{equation}
+which avoids a noise-energy explosion solely caused by increasing $d$.
+
+Finally, each perturbed document vector is normalized before indexing:
+\begin{equation}
+\vect{z}_i=
+\frac{\tilde{\vect{c}}_i}{\norm{\tilde{\vect{c}}_i}}.
+\label{eq:final-normalization}
+\end{equation}
+
+\paragraph{Interpretation boundary.}
+Equations~\eqref{eq:nominal-epsilon}--\eqref{eq:nominal-sigma} define
+\emph{nominal calibration parameters}, whereas
+Equation~\eqref{eq:actual-sigma} defines the noise actually sampled by the
+system. Consequently, $\epsilon_i^{\mathrm{nom}}$ must not be reported as an
+end-to-end formal DP guarantee without a separate proof based on the actual
+noise scale, a valid adjacency relation, and a valid sensitivity bound.
+
+\section{HNSW Retrieval}
+\label{sec:hnsw}
+
+The protected database is
+\begin{equation}
+\mathcal{Z}=\{\vect{z}_1,\ldots,\vect{z}_N\}.
+\end{equation}
+It is indexed by HNSW in cosine space. Because both document and query vectors
+are normalized, cosine similarity reduces to an inner product,
+\begin{equation}
+\operatorname{cos}(\vect{z}_q,\vect{z}_i)=\vect{z}_q^\top\vect{z}_i.
+\label{eq:cosine}
+\end{equation}
+The retrieval result is
+\begin{equation}
+\widehat{\mathcal{N}}_K(q)=
+\operatorname{HNSWSearch}(\mathcal{Z},\vect{z}_q,K).
+\label{eq:hnsw-search}
+\end{equation}
+The principal HNSW controls are the maximum graph degree $M$, construction
+search width $\mathrm{ef}_{\mathrm{construction}}$, and query search width
+$\mathrm{ef}_{\mathrm{search}}$. Larger values generally improve approximate
+neighbor recall at the cost of index size, construction time, or query time.
+
+\section{Evaluation Protocol}
+\label{sec:evaluation}
+
+For utility evaluation, the reference ranking is computed from exact search on
+the original normalized embeddings,
+\begin{equation}
+\mathcal{G}_K(q)=
+\operatorname{ExactTopK}
+\left(
+\frac{\vect{e}_q}{\norm{\vect{e}_q}},
+\left\{\frac{\vect{e}_i}{\norm{\vect{e}_i}}\right\}_{i=1}^{N}
+\right).
+\end{equation}
+The protected HNSW ranking is denoted by $\mathcal{P}_K(q)$. Recall@5 measures
+set overlap with the raw-embedding reference:
+\begin{equation}
+\operatorname{Recall@5}=
+\frac{1}{|\mathcal{Q}|}\sum_{q\in\mathcal{Q}}
+\frac{|\mathcal{G}_5(q)\cap\mathcal{P}_5(q)|}{5}.
+\label{eq:recall}
+\end{equation}
+MRR@5 evaluates the rank of the raw reference top-1 item in the protected
+top-5 list:
+\begin{equation}
+\operatorname{MRR@5}=
+\frac{1}{|\mathcal{Q}|}\sum_{q\in\mathcal{Q}}
+\begin{cases}
+1/\operatorname{rank}_q, & \text{if the reference top-1 appears in top-5},\\
+0, & \text{otherwise}.
+\end{cases}
+\label{eq:mrr}
+\end{equation}
+The experiments also report offline representation/protection time, HNSW build
+time, query representation time, ANN query time, end-to-end query time, and
+output dimension.
+
+\section{Scope of the Current Method Description}
+\label{sec:scope}
+
+The method above accurately describes the current engineering pipeline and its
+experimental controls. A formal DP theorem is intentionally outside the scope
+of this section. Such a theorem must specify a dataset adjacency relation,
+establish a valid global or otherwise justified sensitivity bound, account for
+the actual variance in Equation~\eqref{eq:actual-sigma}, and analyze any
+data-dependence in dynamic calibration. Once the document-side vector mechanism
+is formally established, normalization, HNSW construction, and ranking can be
+analyzed as post-processing operations provided that they access only the
+protected vectors.
+
+\end{document}

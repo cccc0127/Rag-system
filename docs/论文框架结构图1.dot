@@ -1,0 +1,88 @@
+digraph ProjectTree {
+  graph [rankdir=LR, bgcolor="white", pad="0.3", nodesep="0.15", ranksep="0.55",
+         splines=ortho, fontname="Noto Sans CJK SC", fontsize=24,
+         label="SAP-RAG 论文项目目录结构与文件职责", labelloc=t];
+  node [shape=box, style="filled", fillcolor="white", color="#444444",
+        fontname="Noto Sans CJK SC", fontsize=10, margin="0.13,0.08"];
+  edge [color="#555555", arrowhead=none];
+
+  root [label="Rag-system\nSAP-RAG论文项目", fillcolor="#E7EDF3", fontsize=15];
+
+  core [label="根目录核心系统", fillcolor="#E8F4EA", fontsize=12];
+  core_files [label="config.py　统一管理模型、目录、分块、JL、DP和索引参数\lloader.py　加载TXT/PDF/Word/Excel/PPT等知识文档\lchunk.py　文档分块、重叠窗口处理和chunk元数据生成\lprivacy_judge.py　使用正则、关键词和语义模型评估文本敏感度\ldimension_reduction.py　JL随机投影、保存加载和L2归一化\lrepresentation_layer.py　统一封装NoJL、JL768、JL256表示模式\lgaussian_noise.py　L2裁剪、隐私预算映射、解析高斯校准和采样\lmain.py　离线建库：编码→降维→加噪→FAISS索引\lrag.py　在线查询：编码→检索→上下文拼接→LLM生成\lapi.py　系统后端API接口\lapp.py　用户交互应用界面\lverification.py　验证分块、降维、范数、噪声和相似度变化\levaluator.py　评估Recall、MRR、漂移和隐私—效用关系\lrequirements.txt　项目Python依赖\lREADME.md　模型、知识库和缓存目录准备说明\l"];
+
+  ablation [label="ablation_experiments/\n内部组件消融", fillcolor="#F4EAF6", fontsize=12];
+  ablation_files [label="ablation_runner.py　消融入口，运行变体并汇总结果\lschemes.py　完整、无DP、DP-before-JL、固定校准等变体\lno_jl_schemes.py　不经过JL降维的对应消融变体\lmetrics.py　Recall、MRR、漂移、重合率和噪声指标\lplotting.py　生成消融对比曲线\lREADME.md　消融设计与运行说明\l__init__.py　Python包声明\l"];
+
+  hnsw [label="hnsw_experiments/\nHNSW检索实验", fillcolor="#FFF3D7", fontsize=12];
+  hnsw_files [label="hnsw_index.py　封装HNSW索引构建和近似搜索\lhnsw_evaluator.py　扫描efSearch，评估Recall、延迟和加速比\lplotting.py　绘制HNSW性能曲线\lREADME.md　实验流程和命令\l"];
+
+  comparison [label="comparison_experiments/\n外部方案统一对比", fillcolor="#E6F1FA", fontsize=12];
+  comparison_files [label="comparison_config.py　定义样本数、查询数、Top-K和efSearch\lvalidation_tuner.py　在验证集选择各方案内部参数\lcomparison_runner.py　在测试集运行正式统一对比\ldatabase_scale_runner.py　评估不同数据库规模的精度与成本\lplotting.py　生成默认、efSearch和规模对比图\lREADME.md　统一对比协议、边界和运行命令\l"];
+
+  shared [label="shared/\n共享基础设施", fillcolor="#F0F6FB"];
+  shared_files [label="context.py　构造所有方案共享的chunks、queries和embeddings\ltypes.py　定义统一方案输出数据结构\lmetrics.py　公共Recall、MRR和时延指标\lretrievers.py　HNSW、过滤精排、CKKS及混合检索器\lreport.py　规范化字段并保存CSV报告\lckks_utils.py　CKKS上下文、加密距离和通信量工具\l"];
+
+  schemes [label="schemes/\n对比方案适配器", fillcolor="#F0F6FB"];
+  scheme_files [label="raw_hnsw.py　无保护原始HNSW基线\lour_dp_rag.py　本文NoJL、JL768和JL256方案\lprivate_rag_random_projection.py　Private RAG随机投影基线\ldcpe_dce.py　SAP/DCPE过滤和精确距离精排行为复现\lpartial_homomorphic_ckks.py　CKKS同态加密距离基线\l"];
+
+  rp [label="private_rag_rp_sensitivity/\n随机投影敏感性", fillcolor="#F0F6FB"];
+  rp_files [label="runner.py　扫描随机投影目标维度\lplotting.py　绘制精度、时延和维度曲线\lREADME.md　参数和实验说明\l__init__.py　Python包声明\l"];
+
+  ckks [label="ckks_end_to_end/\nCKKS端到端实验", fillcolor="#F0F6FB"];
+  ckks_files [label="runner.py　端到端实验入口\lckks_pipeline.py　CKKS加密距离全扫描流程\lour_dprag_pipeline.py　本文方案端到端对照流程\lbenchmark_types.py　阶段耗时和结果结构\lmetrics.py　HE误差、通信量、Recall和MRR\lplotting.py　耗时、误差和通信图\lREADME.md　CKKS实验边界和命令\l"];
+
+  security [label="security_experiments/\n隐私攻击与安全评估", fillcolor="#F9E8E8", fontsize=11];
+  security_files [label="README.md　安全实验总体说明\l__init__.py　Python包声明\l"];
+
+  sensitive [label="sensitive_retrieval/\n敏感检索暴露", fillcolor="#FFF2F2"];
+  sensitive_files [label="sensitive_data.py　识别敏感目标并生成去标识攻击查询\lrunner.py　运行敏感目标检索攻击\lmetrics.py　计算目标Recall和暴露率\lplotting.py　绘制安全—效用曲线\lREADME.md　威胁模型和命令\l"];
+
+  linkage [label="vector_linkage/\n候选向量关联", fillcolor="#FFF2F2"];
+  linkage_files [label="attacker.py　以候选原始向量匹配受保护向量\lrunner.py　运行各方案关联攻击\lmetrics.py　计算Top-1、Top-5和MRR\lplotting.py　绘制关联风险图\lREADME.md　攻击能力与指标说明\l"];
+
+  attribute [label="attribute_inference/\n敏感属性推断", fillcolor="#FFF2F2"];
+  attribute_files [label="labels.py　构造邮件、URL、电话等属性标签\lattacker.py　实现分层交叉验证分类攻击\lrunner.py　运行属性推断实验\lmetrics.py　计算AUC、F1和低FPR指标\lplotting.py　绘制属性泄露图\lREADME.md　威胁模型和命令\l"];
+
+  member [label="membership_inference/\n成员推断", fillcolor="#FFF2F2"];
+  member_files [label="dataset_split.py　按源文档互斥划分target/shadow集合\lattacker.py　实现逻辑回归和密度攻击\lrunner.py　运行成员推断实验\lmetrics.py　计算AUC、攻击优势和置信区间\lplotting.py　绘制成员风险图\lREADME.md　实验边界和命令\l"];
+
+  tradeoff [label="utility_scale_tradeoff/\n安全—效用扫描", fillcolor="#FFF2F2"];
+  tradeoff_files [label="config.py　定义方案和utility_scale扫描网格\lfixed_query_protocol.py　固定数据库、查询和攻击样本\lrunner.py　联合运行检索与四类攻击\lmetrics.py　汇总效用、时延和攻击指标\lplotting.py　生成曲线、热力图和Pareto图\lREADME.md　固定查询协议与输出说明\l"];
+
+  semantic [label="semantic_decomposition_experiments/\n性能损失来源分解", fillcolor="#ECECFA", fontsize=12];
+  semantic_files [label="semantic_decomposition_runner.py　分离JL、DP噪声和HNSW损失\ljoint_tradeoff_runner.py　扫描维度和utility_scale联合权衡\lmetrics.py　方向余弦、Recall、MRR和噪声信号比\lplotting.py　损失分解、热力图和Pareto图\lREADME.md　损失定义与实验命令\l"];
+
+  tests [label="tests/\n自动化测试", fillcolor="#EDF0F2", fontsize=12];
+  test_files [label="test_chunk.py　验证文档分块\ltest_privacy.py　验证敏感度规则\ltest_reduction.py　验证JL投影与保存加载\ltest_no_jl_ablation.py　验证NoJL消融\ltest_ckks_end_to_end.py　验证CKKS流程\ltest_sensitive_retrieval_security.py　验证敏感检索实验\ltest_vector_linkage_security.py　验证向量关联实验\ltest_attribute_inference_security.py　验证属性推断实验\ltest_membership_inference_security.py　验证成员推断实验\l"];
+
+  data [label="数据、模型与缓存", fillcolor="#F1F4E7", fontsize=12];
+  data_files [label="knowledge_base/　待索引的原始知识文档\lmodel/　Embedding模型和本地生成模型\lcache/　JL投影、向量、FAISS/HNSW索引与元数据\lenron_mail_20150507.tar.gz　Enron邮件数据压缩包\l"];
+
+  docs [label="docs/\n论文与汇报材料", fillcolor="#F1F4E7", fontsize=12];
+  docs_files [label="论文v2.0.docx　当前论文草稿\ltechnical_route_overleaf.tex　技术路线LaTeX版本\ldp_rag_technical_route.svg　可编辑技术路线图\lDP_RAG_*.pptx　技术路线、原理和汇报PPT\lbuild_*.py　自动生成与修正PPT的脚本\l论文框架结构图1.*　当前目录职责图\l"];
+
+  output [label="实验结果输出", fillcolor="#F1F4E7", fontsize=12];
+  output_files [label="comparison_experiments/results/　统一对比和安全实验CSV/JSON\lResult_picture/　消融、HNSW、对比、安全、规模和分解图\lnoise_distribution.png　噪声诊断分布图\l"];
+
+  root -> {core ablation hnsw comparison semantic tests data docs output};
+  core -> core_files;
+  ablation -> ablation_files;
+  hnsw -> hnsw_files;
+  comparison -> {comparison_files shared schemes rp ckks security};
+  shared -> shared_files;
+  schemes -> scheme_files;
+  rp -> rp_files;
+  ckks -> ckks_files;
+  security -> {security_files sensitive linkage attribute member tradeoff};
+  sensitive -> sensitive_files;
+  linkage -> linkage_files;
+  attribute -> attribute_files;
+  member -> member_files;
+  tradeoff -> tradeoff_files;
+  semantic -> semantic_files;
+  tests -> test_files;
+  data -> data_files;
+  docs -> docs_files;
+  output -> output_files;
+}

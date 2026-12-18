@@ -1,0 +1,17 @@
+{
+  "database_chunk_count": 500,
+  "database_source_document_count": 1600,
+  "database_source_ids_sha256": "893a834f7ca2b9c631eee44ba93c2666b941d6fc2c81bfa6962512351bff24e1",
+  "embedding_model": "/home/cc/Rag-system/model/BAAI/bge-m3",
+  "query_count": 50,
+  "query_embedding_dim": 1024,
+  "query_protocol": "source_document_disjoint_filename",
+  "query_source_document_count": 400,
+  "query_source_fraction": 0.2,
+  "query_source_ids_sha256": "bcc1a64cf54ec489b698bcd2fdbad1df076d2cefed710c23fc581b9e113a3873",
+  "query_split_seed": 42,
+  "query_texts_sha256": "6d7c3c2618326fb839fa82088c2664032320c5500741a41587aeff7cdc8a02ea",
+  "source_document_pool_count": 2000,
+  "source_document_pool_protocol": "first_readable_documents_in_existing_sorted_loader",
+  "source_identifier_field": "filename"
+}
